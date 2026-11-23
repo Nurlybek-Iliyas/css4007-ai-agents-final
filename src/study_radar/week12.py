@@ -52,7 +52,7 @@ def main(argv):
     parser.add_argument('--course', action='append', type=int, default=[])
     parser.add_argument('--demo', action='store_true')
     parser.add_argument('--account')
-    parser.add_argument('--service', choices=['gmail', 'classroom'])
+    parser.add_argument('--service', choices=['gmail', 'classroom', 'calendar'])
     parser.add_argument('--days', type=int, default=3)
     parser.add_argument('--limit', type=int, default=20)
     args = parser.parse_args(argv)

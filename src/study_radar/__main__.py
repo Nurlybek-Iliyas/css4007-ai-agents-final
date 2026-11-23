@@ -28,6 +28,12 @@ def setup():
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in {'calendar-plan', 'calendar-apply'}:
+        from .calendar_flow import main as calendar_main
+        return calendar_main(sys.argv[1], sys.argv[2:])
+    if len(sys.argv) > 1 and sys.argv[1] == 'mail-triage':
+        from .week13 import main as week13_main
+        return week13_main(sys.argv[2:])
     from .week12 import COMMANDS, main as week12_main
     if len(sys.argv) > 1 and sys.argv[1] in COMMANDS:
         return week12_main(sys.argv[1:])

@@ -1,4 +1,4 @@
-"""Optional read-only Google integration. OAuth credentials never enter LLM input."""
+"""Google OAuth and read-only mail/course readers; calendar writes are isolated. OAuth credentials never enter LLM input."""
 import json
 import os
 import re
@@ -10,6 +10,8 @@ from .core import AppError, request_json
 
 SCOPES = {
     'gmail': ['https://www.googleapis.com/auth/gmail.readonly'],
+    'calendar': ['https://www.googleapis.com/auth/calendar.events.owned',
+                 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'],
     'classroom': ['https://www.googleapis.com/auth/classroom.courses.readonly',
                   'https://www.googleapis.com/auth/classroom.coursework.me.readonly']}
 
@@ -32,7 +34,7 @@ def has_required_scopes(creds, required):
 
 
 def checked_scope_token(warning, required):
-    """Accept only a verified library scope-change warning with our read-only scopes."""
+    """Accept only a verified library scope-change warning with explicitly supported service scopes."""
     token = getattr(warning, 'token', None)
     raw_granted = getattr(warning, 'new_scope', []) or []
     granted = set(raw_granted.split() if isinstance(raw_granted, str) else raw_granted)

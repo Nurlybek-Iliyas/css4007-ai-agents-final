@@ -1,30 +1,31 @@
 # StudyRadar — student project
 
-**Author:** Ilias Nurlybek · **Target level:** A · **Stage:** Week 12 persistence and Google readers.
+**Author:** Ilias Nurlybek · **Target level:** A · **Stage:** Week 13 mail triage and confirmed calendar proposals.
 
-A personal academic assistant with extensible natural-language scenarios across planned Canvas, Gmail, Classroom, Telegram and Teams integrations, and approved Google Calendar updates.
+A student assistant that reads academic sources and helps identify important messages, obligations and events. Current integrations: Canvas, Gmail and Classroom, plus a first Google Calendar workflow. Telegram and Teams remain planned. The application is not yet a full autonomous model-selected multi-tool agent.
 
-The current Python CLI implements Canvas reading and a structured OpenAI response adapter. It is not yet the full autonomous agent. Offline tests pass. The student verified live Canvas reads and an initial model response on 9 November; a status interpretation error was then fixed and regression-tested. The student repeated the corrected live workflow successfully: it selected the two not-submitted items and did not label the graded item as a debt. Other integrations are not implemented.
+- Canvas: course/assignment reads, conservative status interpretation, structured model selection and account-scoped SQLite snapshots/history.
+- Gmail: three importance classes, separate advertising/uncertain sections, source evidence, tentative dates and audience conditions. Private analysis requires `--allow-private-data`.
+- Classroom: courses, assignments and own submission states; missing evidence does not become a claimed debt.
+- Calendar: bounded dated Gmail invitations → read-only proposal → explicit confirmation → creation/read-back. Existing-event updates, deletion, other-source sync and daily scheduling are not implemented.
 
+**Validation:** 110 Python tests pass. The latest model run matched 17/17 authored development cases; this is not independent accuracy. Live mail review, Calendar reads/duplicate detection and one explicitly approved test-event creation/read-back succeeded. The full live Gmail plan/apply path still needs verification with a suitable new event.
 
-Week 12 adds SQLite snapshots/history for Canvas and optional read-only Gmail/Classroom readers. Canvas persistence has one successful live-course check. Google OAuth and real reads are verified: Gmail metadata/snippets and Classroom courses, assignments and own submission states. Gmail importance classification is not implemented yet. Telegram is a teacher's channel with access method still unresolved.
-
-- [Week 12 setup, Google authorization and limitations](docs/week-12-setup.md)
-- [Week 12 progress report](reports/week-12.md)
-
-```sh
-python3 studyradar.py demo
-python3 -m unittest discover -s tests/python -v
+```bash
+.venv-google/bin/python -m unittest discover -s tests/python -q
+.venv-google/bin/python studyradar.py mail-triage --demo
+.venv-google/bin/python studyradar.py calendar-plan --demo
 ```
 
-- [Week 11 setup and live-check instructions](docs/week-11-setup.md)
-- [Proposal](reports/proposal.md)
-- [Architecture](docs/architecture.md)
-- [Evaluation plan](docs/evaluation.md)
-- [Week 10 report](reports/week-10.md)
-- [Week 11 progress](reports/week-11.md)
+The mail demo uses the configured OpenAI API key and synthetic input. The calendar demo is fully offline.
 
-Instructor materials are preserved below; their starter tests are separate from application tests.
+- [Week 13 setup](docs/week-13-setup.md) and [progress report](reports/week-13.md)
+- [Calendar setup and limitations](docs/calendar-setup.md)
+- [Week 12 setup](docs/week-12-setup.md) and [progress report](reports/week-12.md)
+- [Week 11 setup](docs/week-11-setup.md)
+- [Proposal](reports/proposal.md), [architecture](docs/architecture.md), [evaluation plan](docs/evaluation.md)
+
+Instructor materials are preserved below; starter tests are separate from application tests.
 
 ---
 

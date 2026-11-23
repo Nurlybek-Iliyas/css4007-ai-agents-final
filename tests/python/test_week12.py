@@ -235,7 +235,7 @@ class GoogleTests(unittest.TestCase):
 
     def test_unknown_google_service_rejected(self):
         with self.assertRaises(AppError):
-            google_token('unused', 'calendar')
+            google_token('unused', 'unsupported')
 
     def test_oauth_existing_readonly_scopes_accepted(self):
         warning = Warning('hidden')
