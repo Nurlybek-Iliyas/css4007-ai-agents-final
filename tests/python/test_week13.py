@@ -18,6 +18,47 @@ class MailTests(unittest.TestCase):
     def validate(self, **changes):
         return validate_triage({'items': [dict(ITEM, **changes)]}, MESSAGES)
 
+    def test_optional_same_day_event_cannot_stay_critical(self):
+        messages = [dict(MESSAGES[0], subject='Приглашение', snippet='Сегодня в 12:00 встреча клуба письма.')]
+        item = dict(ITEM, kind='event', priority='critical', evidence=messages[0]['snippet'],
+                    date_quote='Сегодня в 12:00', date_kind='event')
+        result = validate_triage({'items': [item]}, messages, '2026-11-23T05:00:00+00:00')
+        self.assertEqual(result['counts']['critical'], 0)
+        self.assertIn('не подтверждены', result['groups']['important'][0]['summary'])
+
+    def test_same_day_cancellation_can_remain_critical(self):
+        messages = [dict(MESSAGES[0], snippet='Сегодня занятие отменено.')]
+        item = dict(ITEM, kind='event', priority='critical', evidence=messages[0]['snippet'],
+                    date_quote='Сегодня', date_kind='event')
+        result = validate_triage({'items': [item]}, messages, '2026-11-23T05:00:00+00:00')
+        self.assertEqual(result['counts']['critical'], 1)
+
+    def test_expired_relative_hours_never_presented_as_future(self):
+        messages = [dict(MESSAGES[0], snippet='Your token will expire in about 10 hours.',
+                         received_at='2026-11-29T03:00:00+00:00')]
+        item = dict(ITEM, kind='warning', evidence=messages[0]['snippet'], date_quote='in about 10 hours')
+        result = validate_triage({'items': [item]}, messages, '2026-12-01T05:00:00+00:00')
+        row = result['groups']['important'][0]
+        self.assertIn('уже прошёл', row['summary'])
+        self.assertIn('2026-11-29T13:00:00+00:00', row['date_warning'])
+        self.assertNotEqual(row['action'], item['action'])
+
+    def test_past_explicit_year_deadline_does_not_invite_application(self):
+        messages = [dict(MESSAGES[0], snippet='Заявки до 30 ноября 2026 года.')]
+        item = dict(ITEM, evidence=messages[0]['snippet'], date_quote='до 30 ноября 2026 года')
+        result = validate_triage({'items': [item]}, messages, '2026-12-01T05:00:00+00:00')
+        row = result['groups']['important'][0]
+        self.assertIn('уже прошёл', row['summary'])
+        self.assertIn('2026-11-30', row['date_warning'])
+
+    def test_date_parser_does_not_guess_year_or_use_bad_timezones(self):
+        from study_radar.mail_triage import stale_date_quote
+        now = '2026-12-01T05:00:00+00:00'
+        self.assertIsNone(stale_date_quote('30 ноября', None, now))
+        self.assertIsNone(stale_date_quote('31 ноября 2026', None, now))
+        self.assertIsNone(stale_date_quote('in 10 hours', '2026-11-29T03:00:00', now))
+        self.assertIsNone(stale_date_quote('21 декабря 2026', None, now))
+
     def test_valid_evidence_and_relative_date_not_calendar_ready(self):
         row = self.validate()['groups']['important'][0]
         self.assertFalse(row['calendar_ready'])

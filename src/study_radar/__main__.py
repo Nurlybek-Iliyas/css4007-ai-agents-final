@@ -28,6 +28,9 @@ def setup():
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == 'agent':
+        from .agent import main as agent_main
+        return agent_main(sys.argv[2:])
     if len(sys.argv) > 1 and sys.argv[1] in {'calendar-plan', 'calendar-apply'}:
         from .calendar_flow import main as calendar_main
         return calendar_main(sys.argv[1], sys.argv[2:])

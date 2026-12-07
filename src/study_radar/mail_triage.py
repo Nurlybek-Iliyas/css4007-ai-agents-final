@@ -46,7 +46,10 @@ when the supplied context establishes an immediate threat. Never invent such con
 important: relevant action/preparation, meaningful warning or event, but not immediate critical urgency;
 Exam preparation, assessment invitations, defenses and course-specific study sessions are
 important even when several days away: lack of urgency does not make them merely informational.
-Optional general career events, job vacancies and useful university newsletters default to informational.
+Optional general career events, writing workshops, job vacancies and useful university newsletters default to informational.
+An optional workshop invitation is NOT critical merely because it happens today or starts soon.
+Require explicit evidence of a personal obligation, an immediate threat or a disruptive change to classify critical.
+An ordinary reminder/invitation is not a cancellation or disruptive change. Do not invent confirmed attendance.
 Commercial course/product promotions are advertisement and MUST have priority excluded;
 do not classify a pure commercial promotion as useful career information.
 A date or practical usefulness alone does not make them important. Escalate only when supplied
@@ -151,6 +154,49 @@ def nonconditional_metadata(value):
     return bool(re.match(r'^(вы приглашены|you are invited|кто забронировал|booked by|настроить оповещения|notification settings)\b', text))
 
 
+def stale_date_quote(value, received_at, checked_at):
+    """Conservative explicit-year Russian/ISO dates and receipt-relative hours only.
+
+    Unsupported formats remain unparsed. Never infer a year or a completion state.
+    """
+    if not value or not checked_at:
+        return None
+    try:
+        now = datetime.fromisoformat(checked_at.replace('Z', '+00:00'))
+        if now.tzinfo is None:
+            return None
+        text = normalized_quote(value).casefold()
+        hours = re.search(r'\b(?:in\s+(?:about\s+)?|через\s+)(\d{1,3})\s*(?:hours?|час(?:а|ов)?)\b', text)
+        if hours and received_at:
+            received = datetime.fromisoformat(received_at.replace('Z', '+00:00'))
+            if received.tzinfo is None:
+                return None
+            target = received + timedelta(hours=int(hours.group(1)))
+            return target.isoformat() if target < now else None
+        dates = set()
+        for y, m, d in re.findall(r'\b(20\d{2})-(\d{2})-(\d{2})\b', text):
+            dates.add(datetime(int(y), int(m), int(d)).date())
+        months = {'января': 1, 'февраля': 2, 'марта': 3, 'апреля': 4, 'мая': 5, 'июня': 6,
+                  'июля': 7, 'августа': 8, 'сентября': 9, 'октября': 10, 'ноября': 11, 'декабря': 12}
+        for d, month, y in re.findall(r'\b(\d{1,2})\s+(' + '|'.join(months) + r')\s+(20\d{2})\b', text):
+            dates.add(datetime(int(y), months[month], int(d)).date())
+        if len(dates) == 1:
+            day = dates.pop()
+            if day < now.astimezone(ZoneInfo('Asia/Almaty')).date():
+                return day.isoformat()
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return None
+
+
+def event_urgency_supported(source):
+    # Narrow source-text gate; this is NOT independent semantic verification.
+    text = ' '.join(source_texts(source)).casefold()
+    return bool(re.search(r'отмен[а-я]*|перенес[а-яё]*|перенос[а-я]*|смен[а-я]* аудитории|'
+                          r'cancel(?:led|ed|lation)|rescheduled|room change|'
+                          r'явка обязательна|обязательн[а-я]* присутств|attendance is mandatory', text))
+
+
 def validate_triage(answer, messages, checked_at=None):
     if not isinstance(answer, dict) or set(answer) != {'items'} or not isinstance(answer['items'], list):
         raise AppError('Некорректный формат классификации писем.')
@@ -217,6 +263,19 @@ def validate_triage(answer, messages, checked_at=None):
                               if timing['relation'] == 'past' else
                               'Относительная дата не подтверждает срочность в ближайшие 24 часа; время и контекст нужно уточнить.')
             date_warning = 'Дата рассчитана предположительно от получения письма по Алматы; проверь исходный контекст.'
+        if item['priority'] == 'critical' and item['kind'] == 'event' and not event_urgency_supported(source):
+            item['priority'] = 'important'
+            item['summary'] = 'Получено сообщение о мероприятии; личная обязательность и немедленная срочность не подтверждены.'
+            item['reason'] = 'Близкое время мероприятия само по себе не делает приглашение критичным. В доступном тексте не найден поддерживаемый признак отмены, переноса или обязательного присутствия.'
+            item['action'] = 'Проверь актуальное время и условия участия в исходном сообщении.'
+        stale = stale_date_quote(item['date_quote'], source.get('received_at'), checked_at)
+        if stale and item['priority'] not in {'excluded', 'uncertain'}:
+            if item['priority'] == 'critical':
+                item['priority'] = 'important'
+            item['summary'] = 'Указанный в письме срок уже прошёл; текущее состояние нужно проверить.'
+            item['reason'] = 'Старое сообщение не подтверждает текущую возможность участия, задолженность или состояние доступа.'
+            item['action'] = 'Проверь более новые сообщения или текущее состояние в исходном сервисе.'
+            date_warning = 'Дата из цитаты относится к прошлому: ' + stale + '. Относительные часы рассчитаны от получения письма, если они указаны; контекст требует проверки.'
         audience_warning = None
         if item['audience'] == 'conditional' and nonconditional_metadata(item['condition_quote']):
             item['audience'], item['condition_quote'] = 'general', None

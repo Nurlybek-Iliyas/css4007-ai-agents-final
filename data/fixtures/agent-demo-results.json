@@ -1,0 +1,120 @@
+{
+  "synthetic": true,
+  "development_evidence_only": true,
+  "runs": [
+    {
+      "mode": "SYNTHETIC AGENT DEMO",
+      "checked_at": "2026-12-01T05:00:00+00:00",
+      "finished": true,
+      "stop_reason": "finished",
+      "trace": [
+        {
+          "step": 1,
+          "tool": "canvas_courses",
+          "status": "ok",
+          "record_count": 0
+        },
+        {
+          "step": 2,
+          "tool": "canvas_assignments",
+          "status": "ok",
+          "record_count": 2
+        },
+        {
+          "step": 3,
+          "tool": "classroom_courses",
+          "status": "ok",
+          "record_count": 0
+        },
+        {
+          "step": 4,
+          "tool": "classroom_assignments",
+          "status": "ok",
+          "record_count": 1
+        },
+        {
+          "step": 5,
+          "tool": "gmail_messages",
+          "status": "ok",
+          "record_count": 2
+        },
+        {
+          "step": 6,
+          "tool": "calendar_events",
+          "status": "ok",
+          "record_count": 1
+        },
+        {
+          "step": 7,
+          "tool": "finish",
+          "status": "ok"
+        }
+      ],
+      "not_checked": [],
+      "courses_not_read": {
+        "canvas": [],
+        "classroom": []
+      },
+      "selected_ids": [
+        "canvas:101:1",
+        "classroom:201:1",
+        "gmail:demo1",
+        "calendar:demo1"
+      ]
+    },
+    {
+      "mode": "SYNTHETIC AGENT DEMO",
+      "checked_at": "2026-12-01T05:00:00+00:00",
+      "finished": true,
+      "stop_reason": "finished",
+      "trace": [
+        {
+          "step": 1,
+          "tool": "canvas_courses",
+          "status": "error"
+        },
+        {
+          "step": 2,
+          "tool": "classroom_courses",
+          "status": "ok",
+          "record_count": 0
+        },
+        {
+          "step": 3,
+          "tool": "classroom_assignments",
+          "status": "ok",
+          "record_count": 1
+        },
+        {
+          "step": 4,
+          "tool": "gmail_messages",
+          "status": "ok",
+          "record_count": 2
+        },
+        {
+          "step": 5,
+          "tool": "calendar_events",
+          "status": "ok",
+          "record_count": 1
+        },
+        {
+          "step": 6,
+          "tool": "finish",
+          "status": "ok"
+        }
+      ],
+      "not_checked": [
+        "canvas"
+      ],
+      "courses_not_read": {
+        "canvas": [],
+        "classroom": []
+      },
+      "selected_ids": [
+        "classroom:201:1",
+        "gmail:demo1",
+        "calendar:demo1"
+      ]
+    }
+  ]
+}
