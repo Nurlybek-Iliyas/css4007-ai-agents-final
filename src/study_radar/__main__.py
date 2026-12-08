@@ -28,6 +28,9 @@ def setup():
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == 'match-demo':
+        from .matching import main as matching_main
+        return matching_main()
     if len(sys.argv) > 1 and sys.argv[1] == 'agent':
         from .agent import main as agent_main
         return agent_main(sys.argv[2:])

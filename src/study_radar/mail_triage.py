@@ -143,11 +143,29 @@ def temporal_hint(message, checked_at):
         return base
 
 
+def interest_only_condition(value):
+    if not isinstance(value, str):
+        return False
+    text = normalized_quote(value).strip(' \"«».,;:')
+    return bool(re.fullmatch(r'при интересе|при желании|если (?:вам |тебе )?интересно|'
+                             r'if (?:you are |you.re )?interested|if you wish', text, re.IGNORECASE))
+
+
+def new_device_notice(source):
+    # Topic recognition only: not sender authentication or proof of compromise.
+    subject = normalized_quote(source.get('subject', ''))
+    return bool(re.search(r'вход с нового устройства|вход с незнакомого устройства|'
+                          r'new (?:device )?sign[- ]in|sign[- ]in from a new device|'
+                          r'login from a new device', subject, re.IGNORECASE))
+
+
 def nonconditional_metadata(value):
     """Narrow guard for known UI metadata, not a general semantic condition detector."""
     if not isinstance(value, str):
         return False
     text = normalized_quote(value).casefold().strip(' "«»')
+    if interest_only_condition(value):
+        return True
     # Retain genuine mixed sentences for model/reviewer interpretation.
     if re.search(r'\b(если|только|if|only|которые|егер)\b', text):
         return False
@@ -251,14 +269,14 @@ def validate_triage(answer, messages, checked_at=None):
             date_warning = None
         source = sources[sid]
         timing = temporal_hint(source, checked_at)
-        if (timing and item['kind'] in {'task', 'event'} and not (evidence_invalid or date_invalid or condition_invalid)
-                and (timing['relation'] != 'today' or item['kind'] == 'task')):
+        if (timing and item['kind'] in {'task', 'event', 'warning', 'information'} and not (evidence_invalid or date_invalid or condition_invalid)
+                and (timing['relation'] != 'today' or item['kind'] in {'task', 'warning', 'information'})):
             # A relative day alone cannot substantiate an immediate deadline.
             # Preserve only source quotes; discard potentially misleading model action/summary.
             if item['priority'] == 'critical':
                 item['priority'] = 'important'
             item['summary'] = 'В письме есть относительная дата; актуальность нужно проверить.'
-            item['action'] = 'Проверь дату исходного сообщения и актуальность задачи или события.'
+            item['action'] = 'Проверь дату исходного сообщения и актуальность уведомления.'
             item['reason'] = ('Указанный относительно получения письма день уже прошёл. Это не доказывает задолженность.'
                               if timing['relation'] == 'past' else
                               'Относительная дата не подтверждает срочность в ближайшие 24 часа; время и контекст нужно уточнить.')
@@ -276,13 +294,25 @@ def validate_triage(answer, messages, checked_at=None):
             item['reason'] = 'Старое сообщение не подтверждает текущую возможность участия, задолженность или состояние доступа.'
             item['action'] = 'Проверь более новые сообщения или текущее состояние в исходном сервисе.'
             date_warning = 'Дата из цитаты относится к прошлому: ' + stale + '. Относительные часы рассчитаны от получения письма, если они указаны; контекст требует проверки.'
+        if (item['priority'] == 'informational' and item['kind'] in {'warning', 'information'}
+                and not (evidence_invalid or date_invalid or condition_invalid) and new_device_notice(source)):
+            item['priority'] = 'important'
+            item['summary'] = 'Получено уведомление о входе с нового устройства; подлинность и обстоятельства входа не проверены.'
+            item['reason'] = 'Изменение доступа заслуживает проверки, но само уведомление не доказывает взлом или немедленную угрозу.'
+            item['action'] = 'При необходимости проверь активные сеансы через привычный адрес сервиса, а не по ссылке из письма.'
         audience_warning = None
         if item['audience'] == 'conditional' and nonconditional_metadata(item['condition_quote']):
+            interest_only = interest_only_condition(item['condition_quote'])
             item['audience'], item['condition_quote'] = 'general', None
             item['summary'] = 'Получено уведомление; отдельное условие принадлежности к группе не установлено.'
             item['action'] = 'Проверь детали в исходном письме.'
             item['reason'] = 'Приглашение, данные бронирования или настройки уведомлений не являются условием поручения. Приоритет требует проверки.'
             audience_warning = 'Ложное условие из служебного текста отброшено; участие не подтверждается автоматически.'
+            if interest_only:
+                item['summary'] = 'Сообщение предлагает необязательное действие при личном интересе.'
+                item['reason'] = 'Личное желание не является принадлежностью к отдельной группе. Обязательность не установлена.'
+                item['action'] = 'Ознакомься с исходным предложением, если оно тебе интересно.'
+                audience_warning = 'Условие личного интереса не ограничивает предложение определённой группой.'
         if item['kind'] == 'advertisement':
             item['priority'] = 'excluded'
         applicability = None

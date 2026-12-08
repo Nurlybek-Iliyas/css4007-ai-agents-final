@@ -1,0 +1,59 @@
+{
+  "synthetic": true,
+  "suite": "week15",
+  "model": "gpt-5.4-mini",
+  "run_at": "2026-12-08T08:23:16.834215+00:00",
+  "fixture_sha256": "18ba4af8d614d7fb364295d7ad55e8c21ae66aabe54b3617c9563dced2285a2f",
+  "classifier_sha256": "46f82516da547095cee51fbdcb7aa3a80df9b93fbe7c41fd07fd3e72b3b303b1",
+  "completed": true,
+  "cases": 12,
+  "priority_matches": 11,
+  "priority_accuracy": 0.9166666666666666,
+  "important_or_critical_recall": 0.8571428571428571,
+  "important_or_critical_precision": 1.0,
+  "expected_important_or_critical": 7,
+  "expected_ads": 2,
+  "ads_promoted_to_important_or_critical": 0,
+  "confusion_matrix": {
+    "critical": {
+      "critical": 2
+    },
+    "important": {
+      "important": 4,
+      "informational": 1
+    },
+    "excluded": {
+      "excluded": 2
+    },
+    "informational": {
+      "informational": 2
+    },
+    "uncertain": {
+      "uncertain": 1
+    }
+  },
+  "mismatches": [
+    {
+      "id": "gmail:eval1509",
+      "expected": {
+        "priority": "important"
+      },
+      "observed": {
+        "priority": "informational"
+      }
+    },
+    {
+      "id": "gmail:eval1512",
+      "expected": {
+        "priority": "informational",
+        "audience": "general"
+      },
+      "observed": {
+        "priority": "informational",
+        "audience": "conditional"
+      }
+    }
+  ],
+  "elapsed_seconds": 8.43,
+  "note": "Small authored synthetic evaluation, not independent real-mail accuracy; no prompt tuning during this run."
+}

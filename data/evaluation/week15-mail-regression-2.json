@@ -1,0 +1,38 @@
+{
+  "synthetic": true,
+  "suite": "week15",
+  "model": "gpt-5.4-mini",
+  "run_at": "2026-12-08T10:42:05.699197+00:00",
+  "fixture_sha256": "18ba4af8d614d7fb364295d7ad55e8c21ae66aabe54b3617c9563dced2285a2f",
+  "classifier_sha256": "278a84ed7fc28c71a09c08dafa7da10463b023af1487557c3573679e1de559c1",
+  "completed": true,
+  "cases": 12,
+  "priority_matches": 12,
+  "priority_accuracy": 1.0,
+  "important_or_critical_recall": 1.0,
+  "important_or_critical_precision": 1.0,
+  "expected_important_or_critical": 7,
+  "expected_ads": 2,
+  "ads_promoted_to_important_or_critical": 0,
+  "confusion_matrix": {
+    "critical": {
+      "critical": 2
+    },
+    "important": {
+      "important": 5
+    },
+    "excluded": {
+      "excluded": 2
+    },
+    "informational": {
+      "informational": 2
+    },
+    "uncertain": {
+      "uncertain": 1
+    }
+  },
+  "mismatches": [],
+  "elapsed_seconds": 9.36,
+  "note": "Same labelled fixture used after inspecting run 1 and fixing classifier guards; this is regression evidence, not fresh generalization accuracy.",
+  "evaluation_role": "regression_after_targeted_fixes"
+}

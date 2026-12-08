@@ -59,6 +59,61 @@ class MailTests(unittest.TestCase):
         self.assertIsNone(stale_date_quote('in 10 hours', '2026-11-29T03:00:00', now))
         self.assertIsNone(stale_date_quote('21 декабря 2026', None, now))
 
+    def test_warning_tomorrow_anchors_to_receipt_not_current_run(self):
+        messages = [dict(MESSAGES[0], subject='Trial ends tomorrow', snippet='Automatic switch to free tier.',
+                         received_at='2026-12-04T05:00:00+00:00')]
+        item = dict(ITEM, kind='warning', evidence='Trial ends tomorrow', date_quote='tomorrow',
+                    summary='Trial ends tomorrow', action='Prepare before tomorrow')
+        result = validate_triage({'items': [item]}, messages, '2026-12-07T05:00:00+00:00')
+        row = result['groups']['important'][0]
+        self.assertEqual(row['temporal_hint']['candidate_date'], '2026-12-05')
+        self.assertNotIn('tomorrow', row['summary'])
+        self.assertNotIn('tomorrow', row['action'])
+        self.assertIn('день уже прошёл', row['reason'])
+
+    def test_warning_tomorrow_received_yesterday_is_not_tomorrow_now(self):
+        messages = [dict(MESSAGES[0], subject='Trial ends tomorrow', snippet='', received_at='2026-12-06T05:00:00+00:00')]
+        item = dict(ITEM, kind='warning', evidence='Trial ends tomorrow', date_quote='tomorrow', summary='Ends tomorrow')
+        row = validate_triage({'items': [item]}, messages, '2026-12-07T05:00:00+00:00')['groups']['important'][0]
+        self.assertEqual(row['temporal_hint']['relation'], 'today')
+        self.assertNotIn('tomorrow', row['summary'])
+
+    def test_information_relative_day_without_timestamp_stays_unknown(self):
+        messages = [dict(MESSAGES[0], subject='Обновление завтра', snippet='', received_at=None)]
+        item = dict(ITEM, kind='information', evidence='Обновление завтра', date_quote='завтра')
+        row = validate_triage({'items': [item]}, messages, '2026-12-07T05:00:00+00:00')['groups']['important'][0]
+        self.assertIsNone(row['temporal_hint']['candidate_date'])
+        self.assertIsNotNone(row['date_warning'])
+
+    def test_new_device_notice_informational_is_raised_to_important(self):
+        messages=[dict(MESSAGES[0],subject='Вход с нового устройства',snippet='Если это были не вы, проверьте сеансы.')]
+        item=dict(ITEM,kind='warning',priority='informational',evidence='Вход с нового устройства',date_quote=None,date_kind='none')
+        row=validate_triage({'items':[item]},messages)['groups']['important'][0]
+        self.assertIn('не доказывает взлом',row['reason'])
+        self.assertIn('не проверены',row['summary'])
+
+    def test_interest_only_is_not_group_membership(self):
+        messages=[dict(MESSAGES[0],subject='Вакансия',snippet='Ознакомьтесь при интересе.')]
+        item=dict(ITEM,kind='information',priority='informational',evidence='Ознакомьтесь при интересе.',
+                  audience='conditional',condition_quote='при интересе',date_quote=None,date_kind='none')
+        row=validate_triage({'items':[item]},messages)['groups']['informational'][0]
+        self.assertEqual(row['audience'],'general')
+        self.assertIsNone(row['condition_quote'])
+        self.assertIsNone(row['applicability'])
+
+    def test_mixed_interest_and_membership_is_not_erased(self):
+        from study_radar.mail_triage import interest_only_condition
+        self.assertFalse(interest_only_condition('при интересе и только участникам практики'))
+        self.assertFalse(nonconditional_metadata('if interested and enrolled in group A'))
+        self.assertTrue(interest_only_condition('If you are interested'))
+
+    def test_device_words_do_not_promote_ads_or_invalid_evidence(self):
+        messages=[dict(MESSAGES[0],subject='New device sign-in',snippet='Buy our product')]
+        item=dict(ITEM,kind='advertisement',priority='excluded',evidence='Buy our product',date_quote=None,date_kind='none')
+        self.assertEqual(validate_triage({'items':[item]},messages)['counts']['excluded'],1)
+        item.update(kind='warning',priority='informational',evidence='Not present')
+        self.assertEqual(validate_triage({'items':[item]},messages)['counts']['uncertain'],1)
+
     def test_valid_evidence_and_relative_date_not_calendar_ready(self):
         row = self.validate()['groups']['important'][0]
         self.assertFalse(row['calendar_ready'])

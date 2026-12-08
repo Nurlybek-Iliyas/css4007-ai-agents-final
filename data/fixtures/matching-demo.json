@@ -1,0 +1,279 @@
+{
+  "synthetic": true,
+  "cases": [
+    {
+      "name": "explicit_link",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "Открой https://canvas.narxoz.kz/courses/101/assignments/1"
+        }
+      ],
+      "expected": [
+        {
+          "assignment_id": "canvas:101:1",
+          "basis": "explicit_source_link",
+          "ambiguous": false
+        }
+      ]
+    },
+    {
+      "name": "tracking_query",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "https://canvas.narxoz.kz/courses/101/assignments/1?utm_source=mail"
+        }
+      ],
+      "expected": [
+        {
+          "assignment_id": "canvas:101:1",
+          "basis": "explicit_source_link",
+          "ambiguous": false
+        }
+      ]
+    },
+    {
+      "name": "evil_host",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "https://canvas.narxoz.kz.evil.invalid/courses/101/assignments/1"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "different_assignment",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "https://canvas.narxoz.kz/courses/101/assignments/10"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "title_only",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "Напоминание: Task 8"
+        }
+      ],
+      "expected": [
+        {
+          "assignment_id": "canvas:101:1",
+          "basis": "title_candidate",
+          "ambiguous": false
+        }
+      ]
+    },
+    {
+      "name": "two_courses_same_title",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "canvas:202:2",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/202/assignments/2",
+          "status": "submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "Сдать Task 8"
+        }
+      ],
+      "expected": [
+        {
+          "assignment_id": "canvas:101:1",
+          "basis": "title_candidate",
+          "ambiguous": true
+        },
+        {
+          "assignment_id": "canvas:202:2",
+          "basis": "title_candidate",
+          "ambiguous": true
+        }
+      ]
+    },
+    {
+      "name": "title_boundary",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 1",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "Task 10"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "model_invented_url",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "Привет",
+          "summary": "https://canvas.narxoz.kz/courses/101/assignments/1"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "explicit_link_resolves_shared_title",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "canvas:202:2",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/202/assignments/2",
+          "status": "submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "Task 8 https://canvas.narxoz.kz/courses/202/assignments/2"
+        }
+      ],
+      "expected": [
+        {
+          "assignment_id": "canvas:202:2",
+          "basis": "explicit_source_link",
+          "ambiguous": false
+        }
+      ]
+    },
+    {
+      "name": "classroom_link",
+      "records": [
+        {
+          "id": "classroom:201:3",
+          "title": "Project report",
+          "url": "https://classroom.google.com/c/ABC/a/DEF/details"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "https://classroom.google.com/c/ABC/a/DEF/details"
+        }
+      ],
+      "expected": [
+        {
+          "assignment_id": "classroom:201:3",
+          "basis": "explicit_source_link",
+          "ambiguous": false
+        }
+      ]
+    },
+    {
+      "name": "no_match",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "Запишитесь на мероприятие"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "two_explicit_links",
+      "records": [
+        {
+          "id": "canvas:101:1",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/101/assignments/1",
+          "status": "not_submitted"
+        },
+        {
+          "id": "canvas:202:2",
+          "title": "Task 8",
+          "url": "https://canvas.narxoz.kz/courses/202/assignments/2",
+          "status": "submitted"
+        },
+        {
+          "id": "gmail:demo",
+          "source_subject": "Уведомление",
+          "source_snippet": "https://canvas.narxoz.kz/courses/101/assignments/1 https://canvas.narxoz.kz/courses/202/assignments/2"
+        }
+      ],
+      "expected": [
+        {
+          "assignment_id": "canvas:101:1",
+          "basis": "explicit_source_link",
+          "ambiguous": true
+        },
+        {
+          "assignment_id": "canvas:202:2",
+          "basis": "explicit_source_link",
+          "ambiguous": true
+        }
+      ]
+    }
+  ]
+}

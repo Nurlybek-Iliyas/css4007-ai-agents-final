@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from .core import AppError, Canvas, display_records, load_config, require, request_json
 from .google_sources import GoogleReader, google_token
 from .calendar_flow import BASE, Calendar
+from .matching import relate_records
 from .mail_triage import triage_mail
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -109,8 +110,11 @@ class Sources:
             triage = triage_mail(mail['messages'], self.now.isoformat(), require(self.config, 'OPENAI_API_KEY'),
                                  self.config.get('LLM_MODEL', 'gpt-5.4-mini'))
             rows = []
+            original = {m['id']: m for m in mail['messages']}
             for level, group in triage['groups'].items():
-                rows.extend(dict(r, id=r['source_id'], priority=level) for r in group)
+                rows.extend(dict(r, id=r['source_id'], priority=level,
+                                 source_subject=original.get(r['source_id'], {}).get('subject', ''),
+                                 source_snippet=original.get(r['source_id'], {}).get('snippet', '')) for r in group)
             result = {'records': rows, 'truncated': mail['truncated'], 'failed_messages': mail['failed_messages'],
                       'window_start': mail['window_start'], 'window_end': mail['window_end'],
                       'limitations': triage['limitations']}
@@ -190,11 +194,42 @@ def available_tools(sources, seen, allow_finish=True):
     return result
 
 
-def run_agent(question, sources, key, model, transport=request_json, max_steps=MAX_STEPS, all_courses=False):
+def resolve_view(question, view):
+    if view not in {'auto', 'attention', 'all'}:
+        raise AppError('Неизвестный режим выборки.')
+    if view != 'auto':
+        return view
+    text = question.casefold()
+    # Deliberately narrow intent heuristic; explicit CLI modes override it.
+    specific = re.search(r'оценк|статус|оцен[её]н|\bhw\s*\d|\btask\s*\d|midterm|final exam', text)
+    attention = re.search(r'(?:что|какие\s+задания|какие\s+работы)\s+требу(?:ет|ют)\s+(?:моего\s+)?внимания', text)
+    return 'attention' if attention and not specific else 'all'
+
+
+def filter_selection(ids, records, view):
+    selected, excluded = [], []
+    for sid in ids:
+        row = records[sid]
+        assignment = sid.startswith(('canvas:', 'classroom:'))
+        assessment = row.get('assessment') or {}
+        # Explicit conflicting/missing evidence wins over an apparently completed status.
+        clear_attention = assessment.get('needs_attention') is True or row.get('missing') is True
+        suppress = assignment and not clear_attention and (row.get('status') in {'graded', 'submitted'}
+                    or row.get('excused') is True or assessment.get('needs_attention') is False)
+        if view == 'attention' and suppress:
+            excluded.append({'id': sid, 'reason': 'source_status_without_attention_evidence'})
+        else:
+            selected.append(sid)
+    return selected, excluded
+
+
+def run_agent(question, sources, key, model, transport=request_json, max_steps=MAX_STEPS, all_courses=False, view='auto'):
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
         raise AppError('Вопрос должен содержать 1–4000 символов.')
     if type(max_steps) is not int or not 1 <= max_steps <= MAX_STEPS:
         raise AppError('Недопустимый лимит шагов.')
+    resolved_view = resolve_view(question, view)
+    excluded = []
     history = [{'role': 'user', 'content': question}]
     records, trace, seen, coverage = {}, [], set(), []
     finished, selected, stop = False, [], 'step_limit'
@@ -256,7 +291,8 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
                 stage = 'unknown_record'
                 if any(x not in records for x in args['source_ids']):
                     raise AppError('Ответ ссылается на неполученные записи.')
-                selected, finished, stop = args['source_ids'], True, 'finished'
+                selected, excluded = filter_selection(args['source_ids'], records, resolved_view)
+                finished, stop = True, 'finished'
                 entry['status'] = 'ok'
                 trace.append(entry)
                 break
@@ -307,6 +343,8 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
             'checked_at': sources.now.isoformat(), 'upcoming_days': sources.days, 'finished': finished, 'stop_reason': stop,
             'items': [records[x] for x in selected], 'observed_records': list(records.values()),
             'coverage': coverage, 'trace': trace, 'courses_not_read': courses_not_read,
+            'selection_view': resolved_view, 'excluded_from_attention': excluded,
+            'relationships': relate_records(list(records.values())),
             'not_checked': [s for s in SOURCES if not any(c['tool'] == {'canvas': 'canvas_assignments', 'classroom': 'classroom_assignments', 'gmail': 'gmail_messages', 'calendar': 'calendar_events'}[s] and c['status']=='ok' for c in coverage)],
             'limitations': ['Порядок и релевантность выбирает модель; это не независимая проверка правильности.',
                             'Список курсов не означает проверку заданий всех курсов. Смотри журнал покрытия.',
@@ -325,6 +363,8 @@ def render(result):
         lines.append('Получено записей: %s. Ниже предварительные кандидаты, максимум 20; все данные доступны с --json.' % len(rows))
         rows = candidates[:20]
     lines.append('Выбрано записей: ' + str(len(rows)) if result['finished'] else 'Полученные записи (не итоговая выборка):')
+    if result.get('excluded_from_attention'):
+        lines.append('Исключено из выборки внимания по статусу источника: %s. Полные записи сохранены в JSON; для просмотра используй --view all.' % len(result['excluded_from_attention']))
     past = [r for r in rows if r.get('hours_until_due') is not None and r['hours_until_due'] < 0]
     later = [r for r in rows if r.get('hours_until_due') is not None and r['hours_until_due'] > result['upcoming_days'] * 24]
     undated = [r for r in rows if r['id'].startswith(('canvas:', 'classroom:')) and not r.get('due_at')]
@@ -348,6 +388,9 @@ def render(result):
                 if field == 'priority':
                     value = {'critical': 'Критично', 'important': 'Важно', 'informational': 'Стоит знать', 'excluded': 'Реклама / нерелевантное', 'uncertain': 'Нужно уточнить'}.get(value, value)
                 lines.append('  ' + labels[field] + ': ' + str(value))
+        hint = row.get('temporal_hint')
+        if hint and hint.get('candidate_date'):
+            lines.append('  День относительно получения письма (предположительно): ' + hint['candidate_date'])
         if row.get('due_at') and not row.get('due_local'):
             lines.append('  Срок: ' + row['due_at'])
         if row.get('assessment'):
@@ -359,6 +402,17 @@ def render(result):
             lines.append('  Начало (Алматы): ' + str(start or row['start'].get('date')))
         if row.get('url'):
             lines.append('  ' + row['url'])
+    visible_ids = {r['id'] for r in rows}
+    relationships = result.get('relationships', {})
+    related = [r for r in relationships.get('links', []) if r['message_id'] in visible_ids or r['assignment_id'] in visible_ids]
+    if related:
+        lines.append('\nСвязи писем и заданий — требуют проверки:')
+        for link in related:
+            label = 'Ссылка на работу' if link['basis'] == 'explicit_source_link' else 'Возможное совпадение названия'
+            lines.append('  ' + label + ': ' + str(link['assignment_title']) + ' [' + link['message_id'] + ' → ' + link['assignment_id'] + ']')
+            lines.append('  ' + link['note'] + (' Есть несколько кандидатов.' if link['ambiguous'] else ''))
+    if relationships.get('truncated'):
+        lines.append('Связей больше лимита; показана часть.')
     lines.append('\nПокрытие:')
     for item in result['coverage']:
         lines.append('  ' + item['tool'] + ' ' + json.dumps(item.get('arguments', {}), ensure_ascii=False) + ': ' + item['status'] +
@@ -383,6 +437,7 @@ def main(argv):
     parser.add_argument('--mail-days', type=int, default=3, help='Окно прошлых писем, 1–30')
     parser.add_argument('--limit', type=int, default=10, help='Максимум писем, 1–20')
     parser.add_argument('--all-courses', action='store_true', help='До завершения попытаться прочитать все курсы Canvas и Classroom')
+    parser.add_argument('--view', choices=['auto', 'attention', 'all'], default='auto', help='attention: исключить оценённые/отправленные работы без признаков необходимости действий; all: сохранить выбор модели')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
     try:
@@ -395,7 +450,7 @@ def main(argv):
         config = load_config(ROOT / '.env')
         now = datetime(2026, 12, 1, 5, tzinfo=timezone.utc) if args.demo else datetime.now(timezone.utc)
         sources = Sources(config, now, args.days, args.mail_days, args.limit, args.demo, args.fail_source)
-        result = run_agent(args.question, sources, require(config, 'OPENAI_API_KEY'), config.get('LLM_MODEL', 'gpt-5.4-mini'), all_courses=args.all_courses)
+        result = run_agent(args.question, sources, require(config, 'OPENAI_API_KEY'), config.get('LLM_MODEL', 'gpt-5.4-mini'), all_courses=args.all_courses, view=args.view)
         print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render(result))
         return 0 if result['finished'] else 1
     except AppError as exc:

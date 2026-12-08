@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
-from study_radar.agent import Sources, run_agent, validate_call, main, render, TOOLS, available_tools
+from study_radar.agent import Sources, run_agent, validate_call, main, render, TOOLS, available_tools, resolve_view, filter_selection
 from study_radar.core import AppError
 
 NOW = datetime(2026, 12, 1, 5, tzinfo=timezone.utc)
@@ -272,6 +272,73 @@ class AgentTests(unittest.TestCase):
         self.assertNotIn('Оценённый отчёт', output)
         self.assertEqual(len(result['observed_records']), 2)
         self.assertIn('--json', output)
+
+    def test_relationships_are_attached_to_final_agent_result(self):
+        source = Sources({}, NOW, demo=True)
+        rows = {'canvas_assignments': [{'id': 'canvas:101:1', 'title': 'Task 8', 'url': 'https://canvas.narxoz.kz/courses/101/assignments/1'}],
+                'gmail_messages': [{'id': 'gmail:x', 'source_snippet': 'https://canvas.narxoz.kz/courses/101/assignments/1'}]}
+        def execute(name, args):
+            return {'records': rows.get(name, [])}
+        with patch.object(source, 'execute', side_effect=execute):
+            result=run_agent('tasks',source,'fake','fake',Scripted([
+                response('canvas_assignments',{'course_id':'101'}),response('gmail_messages',{}),
+                response('finish',{'source_ids':['canvas:101:1']})]))
+        self.assertEqual(len(result['relationships']['links']),1)
+        self.assertIn('Связи писем и заданий',render(result))
+
+    def test_live_mail_preserves_original_text_for_matching(self):
+        source=Sources({'OPENAI_API_KEY':'fake'},NOW)
+        with patch.object(source,'google') as google, patch('study_radar.agent.triage_mail') as triage:
+            google.return_value.recent_mail.return_value={'messages':[{'id':'gmail:x','subject':'Original','snippet':'Original snippet'}],
+                'truncated':False,'failed_messages':0,'window_start':'a','window_end':'b'}
+            triage.return_value={'groups':{'important':[{'source_id':'gmail:x','summary':'Generated'}]},'limitations':[]}
+            row=source.execute('gmail_messages',{})['records'][0]
+        self.assertEqual(row['source_subject'],'Original')
+        self.assertEqual(row['source_snippet'],'Original snippet')
+
+    def test_attention_filter_excludes_graded_but_preserves_observations(self):
+        source=Sources({},NOW,demo=True)
+        calls=[response('canvas_courses',{}),response('canvas_assignments',{'course_id':'101'}),
+               response('finish',{'source_ids':['canvas:101:2','canvas:101:1']})]
+        result=run_agent('Что требует моего внимания?',source,'fake','fake',Scripted(calls))
+        self.assertEqual([r['id'] for r in result['items']],['canvas:101:1'])
+        self.assertEqual(len(result['observed_records']),2)
+        self.assertEqual(result['excluded_from_attention'][0]['id'],'canvas:101:2')
+        self.assertIn('--view all',render(result))
+
+    def test_attention_preserves_missing_conflicts_and_unknowns(self):
+        rows={str('canvas:1:'+str(i)):r for i,r in enumerate([
+            {'status':'graded','missing':True}, {'status':'submitted','assessment':{'needs_attention':True}},
+            {'status':'unknown'}, {'status':'returned'}, {'status':'not_submitted'},
+            {'status':'graded'}, {'status':'submitted'}, {'status':'unknown','excused':True}])}
+        selected,excluded=filter_selection(list(rows),rows,'attention')
+        self.assertEqual(selected,list(rows)[:5])
+        self.assertEqual(len(excluded),3)
+
+    def test_specific_questions_and_explicit_all_preserve_selection(self):
+        self.assertEqual(resolve_view('Какие задания требуют внимания?', 'auto'),'attention')
+        self.assertEqual(resolve_view('Покажи оценки и что требует внимания', 'auto'),'all')
+        self.assertEqual(resolve_view('Какой статус HW1?', 'auto'),'all')
+        self.assertEqual(resolve_view('Что требует внимания?', 'all'),'all')
+        self.assertEqual(resolve_view('Общий обзор','attention'),'attention')
+        rows={'canvas:1:1':{'status':'graded'}}
+        self.assertEqual(filter_selection(list(rows),rows,'all'),(list(rows),[]))
+
+    def test_attention_filter_does_not_filter_mail_or_events(self):
+        rows={'gmail:1':{'status':'submitted'},'calendar:1':{'assessment':{'needs_attention':False}}}
+        self.assertEqual(filter_selection(list(rows),rows,'attention'),(list(rows),[]))
+
+    def test_repeated_failed_tool_does_not_loop_or_claim_coverage(self):
+        source=Sources({},NOW,demo=True)
+        calls=[response('canvas_courses',{}), response('canvas_courses',{}), response('finish',{'source_ids':[]})]
+        with patch.object(source,'execute',side_effect=AppError('Сеть недоступна или превышено время ожидания.')) as execute:
+            result=run_agent('check Canvas',source,'fake','fake',Scripted(calls))
+        self.assertEqual(execute.call_count,1)
+        self.assertEqual(result['trace'][0]['error'],'network_or_timeout')
+        self.assertEqual(result['trace'][1]['error'],'repeat_blocked')
+        self.assertIn('canvas',result['not_checked'])
+        self.assertEqual(result['observed_records'],[])
+        self.assertTrue(result['finished'])
 
     def test_tools_are_read_only_allowlist(self):
         names = {t['name'] for t in TOOLS}
