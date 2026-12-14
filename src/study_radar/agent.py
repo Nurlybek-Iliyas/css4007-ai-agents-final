@@ -3,6 +3,7 @@ import argparse
 import copy
 import json
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
@@ -51,6 +52,17 @@ For upcoming-week questions prioritize future assignments and events. Past-due u
 No calendar changes, sending mail, daily scheduling, Telegram or Teams are available.
 Do not output prose: use finish. Final source facts and coverage are rendered by code.
 """
+
+
+def requested_days(question):
+    """Return an explicit 1–30 day window from a Russian or English question."""
+    match = re.search(r'\b(\d{1,2})\s*(?:дн(?:я|ей|ь)|суток|days?)\b', question.casefold())
+    if not match:
+        return None
+    days = int(match.group(1))
+    if not 1 <= days <= 30:
+        raise AppError('Допустимый период: 1–30 дней.')
+    return days
 
 
 def validate_call(name, args):
@@ -228,6 +240,8 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
         raise AppError('Вопрос должен содержать 1–4000 символов.')
     if type(max_steps) is not int or not 1 <= max_steps <= MAX_STEPS:
         raise AppError('Недопустимый лимит шагов.')
+    started = time.monotonic()
+    model_requests = 0
     resolved_view = resolve_view(question, view)
     excluded = []
     history = [{'role': 'user', 'content': question}]
@@ -248,6 +262,7 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
                    ('\nALL-COURSES mode: discover both Canvas and Classroom; attempt every discovered course before finish. Failures count as attempts, not success.' if all_courses else ''),
                    'input': history, 'tools': available_tools(sources, seen, allow_finish=allow_finish), 'parallel_tool_calls': False,
                    'tool_choice': 'required', 'include': ['reasoning.encrypted_content']}
+        model_requests += 1
         try:
             response, _ = transport('https://api.openai.com/v1/responses', key, payload)
         except AppError:
@@ -340,6 +355,9 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
         if c['tool'] == source + '_assignments' and c['status'] == 'ok'})
         for source, ids in sources.discovered.items()}
     return {'mode': 'SYNTHETIC AGENT DEMO' if sources.demo else 'LIVE READ-ONLY AGENT',
+            'goal': question, 'model': model, 'max_steps': max_steps,
+            'model_requests': model_requests, 'recorded_steps': len(trace),
+            'elapsed_seconds': round(time.monotonic()-started, 3),
             'checked_at': sources.now.isoformat(), 'upcoming_days': sources.days, 'finished': finished, 'stop_reason': stop,
             'items': [records[x] for x in selected], 'observed_records': list(records.values()),
             'coverage': coverage, 'trace': trace, 'courses_not_read': courses_not_read,
@@ -436,6 +454,7 @@ def main(argv):
     parser.add_argument('--days', type=int, default=7, help='Окно будущих событий календаря, 1–30')
     parser.add_argument('--mail-days', type=int, default=3, help='Окно прошлых писем, 1–30')
     parser.add_argument('--limit', type=int, default=10, help='Максимум писем, 1–20')
+    parser.add_argument('--max-steps', type=int, default=MAX_STEPS, help='Лимит итераций модели: 1–16; по умолчанию 16')
     parser.add_argument('--all-courses', action='store_true', help='До завершения попытаться прочитать все курсы Canvas и Classroom')
     parser.add_argument('--view', choices=['auto', 'attention', 'all'], default='auto', help='attention: исключить оценённые/отправленные работы без признаков необходимости действий; all: сохранить выбор модели')
     parser.add_argument('--json', action='store_true')
@@ -445,12 +464,15 @@ def main(argv):
             raise AppError('Для чтения источников и передачи данных в OpenAI добавь --allow-private-data; сначала можно --demo.')
         if args.fail_source and not args.demo:
             raise AppError('--fail-source разрешён только в demo.')
+        if not 1 <= args.max_steps <= MAX_STEPS:
+            raise AppError('Допустимо 1–16 шагов.')
         if not 1 <= args.days <= 30 or not 1 <= args.mail_days <= 30 or not 1 <= args.limit <= 20:
             raise AppError('Допустимо 1–30 дней и 1–20 писем.')
         config = load_config(ROOT / '.env')
         now = datetime(2026, 12, 1, 5, tzinfo=timezone.utc) if args.demo else datetime.now(timezone.utc)
-        sources = Sources(config, now, args.days, args.mail_days, args.limit, args.demo, args.fail_source)
-        result = run_agent(args.question, sources, require(config, 'OPENAI_API_KEY'), config.get('LLM_MODEL', 'gpt-5.4-mini'), all_courses=args.all_courses, view=args.view)
+        window = requested_days(args.question)
+        sources = Sources(config, now, window or args.days, window or args.mail_days, args.limit, args.demo, args.fail_source)
+        result = run_agent(args.question, sources, require(config, 'OPENAI_API_KEY'), config.get('LLM_MODEL', 'gpt-5.4-mini'), all_courses=args.all_courses, view=args.view, max_steps=args.max_steps)
         print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render(result))
         return 0 if result['finished'] else 1
     except AppError as exc:

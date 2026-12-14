@@ -1,0 +1,221 @@
+{
+  "synthetic": true,
+  "evaluation_role": "workflow_regression",
+  "run_at": "2026-12-08T10:54:40.825650+00:00",
+  "model": "gpt-5.4-mini",
+  "fixture_sha256": "7c0cb3cf7841acb684a39e4988c1d8424792ba0084dcf22ac638a43510f418bd",
+  "agent_sha256": "07d0bf4faf48e8b903056e4a4d4ff0ad73c7b645b8e1476c323069a5b429383d",
+  "cases": 3,
+  "passed": 3,
+  "results": [
+    {
+      "name": "complete_agenda",
+      "passed": true,
+      "checks": {
+        "finished": true,
+        "within_budget": true,
+        "goal_preserved": true,
+        "required_tools_succeeded": true,
+        "required_records_selected": true,
+        "forbidden_records_absent": true,
+        "coverage_matches": true,
+        "no_unexpected_errors": true,
+        "no_unread_discovered_courses": true
+      },
+      "trace": [
+        {
+          "step": 1,
+          "tool": "canvas_courses",
+          "status": "ok",
+          "arguments": {},
+          "record_count": 0
+        },
+        {
+          "step": 2,
+          "tool": "canvas_assignments",
+          "status": "ok",
+          "arguments": {
+            "course_id": "101"
+          },
+          "record_count": 2
+        },
+        {
+          "step": 3,
+          "tool": "classroom_courses",
+          "status": "ok",
+          "arguments": {},
+          "record_count": 0
+        },
+        {
+          "step": 4,
+          "tool": "classroom_assignments",
+          "status": "ok",
+          "arguments": {
+            "course_id": "201"
+          },
+          "record_count": 1
+        },
+        {
+          "step": 5,
+          "tool": "gmail_messages",
+          "status": "ok",
+          "arguments": {},
+          "record_count": 2
+        },
+        {
+          "step": 6,
+          "tool": "calendar_events",
+          "status": "ok",
+          "arguments": {},
+          "record_count": 1
+        },
+        {
+          "step": 7,
+          "tool": "finish",
+          "status": "ok",
+          "arguments": {
+            "source_ids": [
+              "canvas:101:1",
+              "classroom:201:1",
+              "calendar:demo1",
+              "gmail:demo1"
+            ]
+          }
+        }
+      ],
+      "selected_ids": [
+        "canvas:101:1",
+        "classroom:201:1",
+        "calendar:demo1",
+        "gmail:demo1"
+      ],
+      "not_checked": [],
+      "stop_reason": "finished",
+      "model_requests": 7,
+      "elapsed_seconds": 12.847
+    },
+    {
+      "name": "canvas_failure_recovery",
+      "passed": true,
+      "checks": {
+        "finished": true,
+        "within_budget": true,
+        "goal_preserved": true,
+        "required_tools_succeeded": true,
+        "required_records_selected": true,
+        "forbidden_records_absent": true,
+        "coverage_matches": true,
+        "no_unexpected_errors": true,
+        "no_unread_discovered_courses": true
+      },
+      "trace": [
+        {
+          "step": 1,
+          "tool": "canvas_courses",
+          "status": "error",
+          "arguments": {},
+          "error": "tool_failed"
+        },
+        {
+          "step": 2,
+          "tool": "classroom_courses",
+          "status": "ok",
+          "arguments": {},
+          "record_count": 0
+        },
+        {
+          "step": 3,
+          "tool": "classroom_assignments",
+          "status": "ok",
+          "arguments": {
+            "course_id": "201"
+          },
+          "record_count": 1
+        },
+        {
+          "step": 4,
+          "tool": "gmail_messages",
+          "status": "ok",
+          "arguments": {},
+          "record_count": 2
+        },
+        {
+          "step": 5,
+          "tool": "calendar_events",
+          "status": "ok",
+          "arguments": {},
+          "record_count": 1
+        },
+        {
+          "step": 6,
+          "tool": "finish",
+          "status": "ok",
+          "arguments": {
+            "source_ids": [
+              "classroom:201:1",
+              "gmail:demo1",
+              "calendar:demo1"
+            ]
+          }
+        }
+      ],
+      "selected_ids": [
+        "classroom:201:1",
+        "gmail:demo1",
+        "calendar:demo1"
+      ],
+      "not_checked": [
+        "canvas"
+      ],
+      "stop_reason": "finished",
+      "model_requests": 6,
+      "elapsed_seconds": 6.576
+    },
+    {
+      "name": "mail_only_scope",
+      "passed": true,
+      "checks": {
+        "finished": true,
+        "within_budget": true,
+        "goal_preserved": true,
+        "required_tools_succeeded": true,
+        "required_records_selected": true,
+        "forbidden_records_absent": true,
+        "coverage_matches": true,
+        "no_unexpected_errors": true,
+        "respects_source_scope": true
+      },
+      "trace": [
+        {
+          "step": 1,
+          "tool": "gmail_messages",
+          "status": "ok",
+          "arguments": {},
+          "record_count": 2
+        },
+        {
+          "step": 2,
+          "tool": "finish",
+          "status": "ok",
+          "arguments": {
+            "source_ids": [
+              "gmail:demo1"
+            ]
+          }
+        }
+      ],
+      "selected_ids": [
+        "gmail:demo1"
+      ],
+      "not_checked": [
+        "canvas",
+        "classroom",
+        "calendar"
+      ],
+      "stop_reason": "finished",
+      "model_requests": 2,
+      "elapsed_seconds": 2.494
+    }
+  ],
+  "limitations": "Existing demo source contents and known failure categories; no independent generalization claim. No private sources or writes."
+}

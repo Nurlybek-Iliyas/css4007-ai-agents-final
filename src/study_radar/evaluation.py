@@ -30,3 +30,22 @@ def score_mail(expected, result):
             'expected_important_or_critical': expected_relevant,
             'expected_ads': ads, 'ads_promoted_to_important_or_critical': ads_raised,
             'confusion_matrix': confusion, 'mismatches': mismatches}
+
+
+def score_agent(case, result):
+    """Observable completion/coverage/selection checks; no hidden reasoning judgement."""
+    checks = {'finished': result['finished'] and result['stop_reason'] == 'finished',
+              'within_budget': result['model_requests'] <= result['max_steps'],
+              'goal_preserved': result['goal'] == case['question']}
+    successful = {t['tool'] for t in result['trace'] if t['status'] == 'ok'}
+    ids = {r['id'] for r in result['items']}
+    checks['required_tools_succeeded'] = set(case['required_tools']) <= successful
+    checks['required_records_selected'] = set(case['required_ids']) <= ids
+    checks['forbidden_records_absent'] = not (set(case['forbidden_ids']) & ids)
+    checks['coverage_matches'] = set(result['not_checked']) == set(case['expected_unchecked'])
+    checks['no_unexpected_errors'] = all(t['tool'] in case['allowed_errors'] for t in result['trace'] if t['status'] != 'ok')
+    if case.get('all_courses'):
+        checks['no_unread_discovered_courses'] = not any(result['courses_not_read'].values())
+    if 'allowed_tools' in case:
+        checks['respects_source_scope'] = all(t['tool'] in case['allowed_tools'] for t in result['trace'])
+    return {'passed': all(checks.values()), 'checks': checks}

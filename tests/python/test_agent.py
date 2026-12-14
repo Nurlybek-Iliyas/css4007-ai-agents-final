@@ -340,6 +340,21 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(result['observed_records'],[])
         self.assertTrue(result['finished'])
 
+    def test_run_records_goal_budget_and_observable_counts(self):
+        result, transport=self.run_script([response('gmail_messages',{}),response('finish',{'source_ids':['gmail:demo1']})])
+        self.assertEqual(result['goal'],'Проверь задания и сообщения')
+        self.assertEqual(result['model_requests'],2)
+        self.assertEqual(result['recorded_steps'],2)
+        self.assertEqual(result['max_steps'],16)
+        self.assertGreaterEqual(result['elapsed_seconds'],0)
+        self.assertNotIn('fake',result['goal'])
+
+    def test_cli_invalid_budget_fails_before_credentials(self):
+        for limit in ['0','17']:
+            with patch('study_radar.agent.load_config') as config, redirect_stdout(io.StringIO()):
+                self.assertEqual(main(['--demo','--question','tasks','--max-steps',limit]),1)
+                config.assert_not_called()
+
     def test_tools_are_read_only_allowlist(self):
         names = {t['name'] for t in TOOLS}
         self.assertEqual(len(names), 7)

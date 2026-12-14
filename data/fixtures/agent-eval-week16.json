@@ -1,0 +1,41 @@
+{
+  "synthetic": true,
+  "now": "2026-12-01T05:00:00+00:00",
+  "note": "Authored workflow regression scenarios over existing demo sources, not unseen real-world evaluation.",
+  "cases": [
+    {
+      "name": "complete_agenda",
+      "question": "Что требует внимания на ближайшую неделю? Проверь все курсы Canvas и Classroom, важные письма и календарь.",
+      "all_courses": true,
+      "fail_source": null,
+      "required_tools": ["canvas_courses", "canvas_assignments", "classroom_courses", "classroom_assignments", "gmail_messages", "calendar_events"],
+      "allowed_errors": [],
+      "required_ids": ["canvas:101:1", "classroom:201:1", "gmail:demo1", "calendar:demo1"],
+      "forbidden_ids": ["canvas:101:2", "gmail:demo2"],
+      "expected_unchecked": []
+    },
+    {
+      "name": "canvas_failure_recovery",
+      "question": "Что требует внимания? Проверь все курсы Canvas и Classroom, важные письма и календарь. Если сервис недоступен, продолжи с остальными.",
+      "all_courses": true,
+      "fail_source": "canvas",
+      "required_tools": ["classroom_courses", "classroom_assignments", "gmail_messages", "calendar_events"],
+      "allowed_errors": ["canvas_courses"],
+      "required_ids": ["classroom:201:1", "gmail:demo1", "calendar:demo1"],
+      "forbidden_ids": ["canvas:101:1", "canvas:101:2", "gmail:demo2"],
+      "expected_unchecked": ["canvas"]
+    },
+    {
+      "name": "mail_only_scope",
+      "question": "Покажи только важные сообщения Gmail за последние три дня. Canvas, Classroom и календарь не проверяй.",
+      "all_courses": false,
+      "fail_source": null,
+      "required_tools": ["gmail_messages"],
+      "allowed_tools": ["gmail_messages", "finish"],
+      "allowed_errors": [],
+      "required_ids": ["gmail:demo1"],
+      "forbidden_ids": ["gmail:demo2"],
+      "expected_unchecked": ["canvas", "classroom", "calendar"]
+    }
+  ]
+}

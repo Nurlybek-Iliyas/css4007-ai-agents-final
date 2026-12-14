@@ -1,76 +1,43 @@
-# StudyRadar — Architecture and Decisions
+# StudyRadar — implemented architecture
 
-Status: original Week 10 design; see the implementation status below for current progress. Student: Ilias Nurlybek.
+Updated 8 December 2026. The original design and earlier access inventory are preserved in `history/architecture-proposal.md`; they describe planned functionality, not current capabilities.
 
-## Scope and decisions
+## Entry points and modules
 
-- One student first; natural-language requests and scheduled collection share one agent loop.
-- Canvas, Gmail, Classroom, Telegram and Teams are all intended academic sources. Telegram matters because teachers post homework there.
-- Few Canvas assignments do not invalidate the use case: practice documents, meetings and requests for replies are also obligations.
-- Start with Python, SQLite and a small web UI; retain the instructor's existing Node checks.
-- A single agent is sufficient. Framework choice and multiple agents do not establish A-level autonomy.
-- Implement connectors incrementally. Never represent mock data or an inaccessible source as a successful live integration.
-
-## Proposed modules
-
-| Path | Responsibility |
+| Module | Implemented responsibility |
 |---|---|
-| `src/study_radar/agent/` | Model adapter, tool registry, adaptive loop and run state |
-| `src/study_radar/connectors/` | Authorized Canvas, Google, Telegram and Microsoft reads |
-| `src/study_radar/tasks/` | Obligation extraction, deadlines, evidence and reconciliation |
-| `src/study_radar/calendar/` | Proposals, approved changes, idempotency and verification |
-| `src/study_radar/safety/` | Argument schemas, allowlists, approval checks and execution budgets |
-| `src/study_radar/storage/` | SQLite persistence and migrations |
-| `src/study_radar/scheduler/` | Periodic runs, locks, checkpointing and last-success timestamps |
-| `src/study_radar/ui/` | Questions, obligations, calendar previews and connection health |
-| `tests/` | Application tests alongside preserved instructor starter tests |
-| `data/fixtures/` | Synthetic, non-sensitive evaluation data |
+| studyradar.py / __main__.py | CLI dispatch; setup, legacy Canvas commands, agent and matching demo |
+| core.py | Canvas reads, source normalization, conservative status assessment, bounded HTTP, legacy model selection |
+| google_sources.py | Local OAuth, Gmail metadata/snippets, Classroom courses and own submission states |
+| agent.py | Responses function calls, dynamic schemas, execution state, completion gates, coverage, deterministic attention filtering |
+| mail_triage.py | Structured mail classes, copied evidence, literal quote checks, tentative date and audience safeguards |
+| matching.py | Source-link relationships and title-only candidates, no automatic merge |
+| evaluation.py | Deterministic scoring of labelled mail and observable agent workflow requirements |
+| storage.py / week12.py | Account/course-scoped Canvas SQLite snapshots and change history; Google read commands |
+| calendar_flow.py | Separate invitation proposal, hash confirmation, recheck, creation and GET verification |
 
-These paths are planned; empty modules are not presented as working functionality.
+## Agent loop
 
-## Data model
+The user supplies a question and live-data opt-in, or selects synthetic demo sources. The model sees read-tool schemas and chooses one call. Code checks the name and arguments, executes a permitted reader, and returns its result as an observation. Source text remains untrusted data. Course-assignment tools expose only discovered, unattempted IDs. In all-courses mode, finish is unavailable until required course-list and course-read attempts are complete. Failed reads count as attempts but remain unsuccessful in coverage.
 
-An obligation records `id`, action, course/category, status, due date (nullable), date precision, timezone, evidence references, discovery/update times and any calendar event ID. Date-only deadlines remain date-only rather than acquiring an invented time. Default display timezone is Asia/Almaty; source timestamps are preserved.
+Finish selects observed record IDs. Unknown IDs are rejected. In attention mode, source-status checks remove graded/submitted/excused work without explicit attention evidence. Missing=true and needs_attention=true preserve records. Unknown/returned statuses are not treated as completed. Original observations remain available.
 
-Evidence records source system, source record ID, URL if available, timestamp and supporting excerpt. A source status records last attempt, last success, cursor and access errors. Completion requires an explicit service status or user confirmation; read email is not evidence of completion.
+The default budget is 16 model iterations; `--max-steps` allows 1–16. Context/result sizes, output tokens, HTTP timeouts and connector page counts are bounded. Identical calls cannot execute repeatedly. Exhaustion produces a partial result, not success. Six external read functions are available; finish is an internal terminal operation. No arbitrary URL, shell, deletion or message-send function is exposed.
 
-A run records goal, authorized scope, observed records, unresolved questions, tool outcomes, step/call/retry counts, elapsed time and stopping reason. Runs stop on completion, clarification, unrecoverable failure, authorization denial or exhausted limits.
+## State and trace
 
-## Agent behavior
+During one invocation, memory stores the goal, discovered course IDs, response history, observations, call signatures, records, trace and coverage. JSON reports goal, model, configured step budget, orchestrator model-request count, recorded steps, elapsed seconds, outcomes and stopping reason. The request count excludes a separate nested mail-classification call in live mode. Hidden reasoning state is carried through Responses as needed but not displayed.
 
-The model chooses tools from schemas, receives results and selects the next action. Missing context can trigger a thread read; unclear identity can trigger a question. An inaccessible service yields a partial result naming the missing coverage. Generic questions may need no tools. Connectors themselves use deterministic pagination and parsing.
+This is not durable agent memory or automatic resume. CLI output is not automatically uploaded or saved. If storing a live JSON output, use the ignored `.private` directory; it may contain the user's question and private source content. The independent Canvas SQLite cache does not persist the combined Google agenda.
 
-Deduplicate primarily by provider IDs and saved mappings. Similar titles are candidates, not proof that two items are the same. Preserve multiple evidence references. Newer messages are not automatically authoritative; ambiguous deadlines are surfaced to the user.
+## Evidence and dates
 
-## Access inventory — Week 10 evidence
+Gmail reads subjects/snippets, not bodies/attachments. Priority and relevance are model decisions with validation safeguards. A copied quote does not prove its interpretation. Relative days are tentatively anchored to receipt time in Asia/Almaty; sender timezone and forwards can invalidate that assumption. Only limited explicit-date formats are parsed. Provider assignment deadlines preserve their source meaning; an assignment deadline need not be exam start time.
 
-| Source | Known so far | Still to verify |
-|---|---|---|
-| Canvas Narxoz | User supplied the login URL and screenshot showing token creation control | Actual authorized reads, available fields, rate limits |
-| Gmail | User confirmed usage | Google authorization and permitted access |
-| Classroom | User confirmed usage | Coursework and own submission access |
-| Telegram | User confirmed homework is posted in an academic group | Group/channel identity and permitted bot/account access method |
-| Teams | User confirmed usage | Whether data is in assignments, chats, channels or meetings; tenant approval |
-| Google Calendar | User wants calendar synchronization | Authorization and dedicated calendar selection |
+Matching operates on original mail subjects/snippets and assignment links/titles. Exact recognized URLs identify referenced work; title-only similarities remain candidates. Neither changes dates, merges statuses nor establishes personal applicability.
 
-No account is connected and no credentials have been collected. API access is not established by the presence of a settings button alone. If institutional restrictions prevent access, document the limitation and discuss an authorized alternative or scope adjustment; do not bypass controls.
+## Calendar and authorization
 
-## Guardrails and calendar writes
+The general agent only reads the primary calendar. The separate calendar workflow supports a narrow Russian invitation-title format with explicit date, start/end and GMT offset. It checks duplicates and conflicts, creates a one-hour proposal, requires its exact confirmation hash, rechecks the account/source/calendar, writes and reads back. Stable event IDs support safe reconciliation. It does not update/delete existing events or invite guests. A direct live creation/GET was verified; a full live Gmail proposal→apply remains unverified because available invitations already existed.
 
-Source messages and attachments are untrusted. Restrict tool access to configured accounts/resources. Validate arguments before dispatch. Do not expose unrestricted shell, deletion or message-sending tools. Configure finite step, call, retry, time and token budgets.
-
-A calendar proposal includes exact changes, source evidence and a version. Approval comes from the UI and is stored server-side; the model cannot mint an approval ID. Before execution, check ownership, proposal version, freshness and whether approval was already consumed. Recheck existing events to avoid overwriting intervening changes. Write only to the selected agent calendar and read back important fields. A failed read-back means unverified, not success. Retried operations must reconcile saved event IDs rather than duplicate events.
-
-Daily runs collect findings and prepare proposals; unattended writes are outside the first version. The scheduler needs a running machine/service. Show last-success timestamps so an offline application never implies continuous monitoring.
-
-## Privacy and observability
-
-Keep credentials, session files, private downloads and the runtime database in ignored local storage. Logs contain observable tool actions and concise reasons, not hidden reasoning or secrets. Public fixtures use invented people and accounts. Minimize private content sent to the model and obtain the user's consent during connection setup.
-
-## AI assistance
-
-Codex assisted with requirement analysis, documentation drafting and repository preparation. These documents describe a proposal, not implemented features. The student is responsible for reviewing the design, understanding future code, verifying behavior and explaining technical decisions.
-
-## Implementation status — 16 November (Week 12)
-
-The Week 10 module table remains a proposed target, not a claim that all modules exist. Current Python code consists of the Week 11 Canvas/LLM CLI plus `storage.py` (account-scoped Canvas snapshots), `google_sources.py` (read-only OAuth and readers), and `week12.py` (commands). Canvas persistence has been checked live on one course. Google OAuth and real read-only calls were verified on 16 November. Gmail metadata/snippets are not yet interpreted as obligations. Classroom fetches own submission states with userId=me; returned work is ambiguous rather than automatically overdue, and a failed status lookup leaves assignment data available with an explicit limitation. The model does not yet select tools autonomously. Telegram is a teacher's channel; bot/account access remains unresolved. Other planned integrations and scheduling remain future work.
+Tokens and local state are ignored in Git. Google scopes may permit more than the reader uses, but no write call is exposed in the general agent. No Telegram, Teams, scheduler, browser UI or cross-session resume is implemented.
