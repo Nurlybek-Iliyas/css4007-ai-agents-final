@@ -1,6 +1,6 @@
 # Final Report — DRAFT
 
-Prepared 8 December 2026. Not yet the final submission; open requirements remain.
+Prepared 8 December 2026; updated 14 December 2026. Not yet the final submission; open requirements remain.
 
 ## Fork URL and Final Commit Hash
 
@@ -9,7 +9,7 @@ Last verified published milestone: 775f7a6 (Week 15). Final submission hash: pen
 
 ## Demonstrated Level and Functionality
 
-Target: A, subject to instructor assessment and remaining requirements. StudyRadar provides model-selected reading of Canvas, Classroom, Gmail and primary Calendar, source-linked records, three mail importance levels, relationship hints and a separate confirmed calendar-create workflow. It runs as a local CLI. Telegram, Teams, scheduled monitoring, event updates/deletion and persistent agent resume are absent.
+Target: A, subject to instructor assessment and remaining requirements. StudyRadar provides model-selected reading of Canvas, Classroom, Gmail and primary Calendar, source-linked records, three mail importance levels, relationship hints and a separate confirmed calendar-create workflow. It runs as a local CLI and a localhost-only web interface. Telegram, Teams, scheduled monitoring, event updates/deletion and persistent agent resume are absent.
 
 ## Setup and Execution
 
@@ -33,7 +33,7 @@ State includes discovered courses, observations, call signatures, records and co
 
 ## Research Paper and Presentation (A)
 
-Selected paper: From Evidence to Action: How Tool-Using Agents Fail, arXiv:2610.07753, original release 6 October 2026. See reports/paper-selection.md and docs/paper-defense-notes.md. Selection was prepared late on 7 December. Notes are ready; instructor acceptance, student study, slides and completed presentation are not yet verified. StudyRadar does not reproduce the paper's benchmark.
+Selected paper: From Evidence to Action: How Tool-Using Agents Fail, arXiv:2610.07753, original release 6 October 2026. See reports/paper-selection.md and docs/paper-defense-notes.md. Selection was prepared late on 7 December. English slides using the Narxoz template are prepared; instructor acceptance, student study, rehearsal and completed presentation are not yet verified. StudyRadar does not reproduce the paper's benchmark.
 
 ## AI Assistance Disclosure
 
