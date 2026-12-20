@@ -46,3 +46,7 @@ AI assistance: Codex helped with implementation, tests, documentation and presen
 ## Next Week
 
 There is no next project week after Week 17. Finish the final submission and defense by **22 December 2026, 23:59 (Asia/Oral, UTC+05:00)**.
+
+## Closure update — 20 December 2026
+
+The previously documented no-external-data answer gap is closed for standalone capability/help questions in Russian and English. Explicit numeric deadline windows are checked against assignment timestamps in code. Mixed help/data questions retain tool calling. Five new regression tests bring the current suite to 182 passing tests. Earlier test counts and model runs above are historical. Final publication hash and student defense remain unverified. See docs/final-handoff.md.

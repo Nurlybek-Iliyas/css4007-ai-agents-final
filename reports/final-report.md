@@ -1,6 +1,6 @@
-# Final Report — DRAFT
+# Final Report — StudyRadar
 
-Prepared 8 December 2026; updated 14 December 2026. Not yet the final submission; open requirements remain.
+Updated 20 December 2026. Submission candidate; final publication and oral defense are student actions.
 
 ## Fork URL and Final Commit Hash
 
@@ -21,11 +21,11 @@ See docs/architecture.md for implemented modules and docs/history/architecture-p
 
 ## Evaluation Results and Limitations
 
-Current baseline: 177 passing Python tests. A local read-only web interface and bounded three-level Gmail summary are available; the latter reports incomplete coverage above 50 messages. Initial new 12-mail evaluation: 11/12 priorities and 10/12 all-labelled-field matches. Targeted fixes yielded 12/12 on the same fixture, explicitly regression evidence. Three synthetic real-model workflow checks passed (7/6/2 iterations). See docs/week-15-evaluation.md and docs/week-16-evaluation.md. None establishes production accuracy. Current-model performance may vary across runs.
+Current baseline: 182 passing Python tests, rerun on 20 December 2026. A local read-only web interface and bounded three-level Gmail summary are available; the latter reports incomplete coverage above 50 messages. Initial new 12-mail evaluation: 11/12 priorities and 10/12 all-labelled-field matches. Targeted fixes yielded 12/12 on the same fixture, explicitly regression evidence. Three synthetic real-model workflow checks passed (7/6/2 iterations). See docs/week-15-evaluation.md and docs/week-16-evaluation.md. None establishes production accuracy. Current-model performance may vary across runs.
 
 ## Tool Selection Evidence (C/A)
 
-Six external read functions plus internal finish; model chooses order based on observations. User-supplied live evidence includes a 14-step successful run over 7 Canvas courses, 2 Classroom courses, Gmail and Calendar. Public workflow traces are synthetic and contain no private mail. A useful answer to a capability request requiring no external data still needs implementation.
+Six external read functions plus internal finish; model chooses order based on observations. User-supplied live evidence includes a 14-step successful run over 7 Canvas courses, 2 Classroom courses, Gmail and Calendar. Public workflow traces are synthetic and contain no private mail. Standalone Russian/English capability questions now receive a model answer with no source tools exposed and no account reads. Mixed requests still use the source workflow.
 
 ## State, Multi-step Trace, and Guardrails (A)
 
@@ -37,4 +37,10 @@ Selected paper: From Evidence to Action: How Tool-Using Agents Fail, arXiv:2610.
 
 ## AI Assistance Disclosure
 
-Codex assisted with planning, implementation, tests, debugging, synthetic evaluations, documentation and paper-source research. Ilias Nurlybek performed authorizations and live runs, supplied feedback and uploaded milestones. The student remains responsible for reviewing, understanding and defending the work. This draft must be reviewed and finalized before submission.
+Codex assisted with planning, implementation, tests, debugging, synthetic evaluations, documentation and paper-source research. Ilias Nurlybek performed authorizations and live runs, supplied feedback and uploaded milestones. The student remains responsible for reviewing, understanding and defending the work. The student must review this report and record the published submission commit before defense.
+
+## Final closure, 20 December 2026
+
+Added capability answers without external reads, strict date filtering for explicit 1–30 day deadline questions, five regression tests, Russian/English interface selection and graceful browser disconnect handling. Undated/out-of-window assignments are excluded from dated answers with a disclosed count; original observations remain in CLI JSON. Existing privacy/consent rules remain in place. New changes were tested offline; historical model evaluation files are preserved as historical evidence, not presented as new runs.
+
+Unverified before student submission: final GitHub commit and development history, fresh live end-to-end run of this release, full invitation-driven Calendar transaction, instructor acceptance of late paper selection, oral project/paper defense. Telegram, Teams and scheduling are outside delivered scope.

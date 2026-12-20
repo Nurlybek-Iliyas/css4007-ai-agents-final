@@ -36,3 +36,7 @@ The localhost web interface adds question input, source coverage and a separate 
 | Public upload | Week 15 last verified remotely; Week 16 changes remain local until uploaded |
 
 No grade is guaranteed by passing tests or report-template validation. Additional integrations and daily automation remain explicitly outside the implemented scope.
+
+## Closure update — 20 December 2026
+
+The previously documented no-external-data answer gap is closed for standalone capability/help questions in Russian and English. Explicit numeric deadline windows are checked against assignment timestamps in code. Mixed help/data questions retain tool calling. Five new regression tests bring the current suite to 182 passing tests. Earlier test counts and model runs above are historical. Final publication hash and student defense remain unverified. See docs/final-handoff.md.

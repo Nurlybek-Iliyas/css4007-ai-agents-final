@@ -1,6 +1,6 @@
 # StudyRadar — student project
 
-**Author:** Ilias Nurlybek · **Target level:** A · **Stage:** Week 16 evaluation started early on 8 December; final submission not yet complete.
+**Author:** Ilias Nurlybek · **Target level:** A · **Stage:** submission candidate, updated 20 December 2026. Publication and defense remain student actions.
 
 A student assistant that reads academic sources and helps identify important messages, obligations and events. Current integrations: Canvas, Gmail and Classroom, plus a first Google Calendar workflow. Telegram and Teams remain planned. The new `agent` command lets the model select read tools and adapt to results within a bounded run; autonomous writes and daily scheduling are not implemented.
 
@@ -10,7 +10,7 @@ A student assistant that reads academic sources and helps identify important mes
 - Classroom: courses, assignments and own submission states; missing evidence does not become a claimed debt.
 - Calendar: bounded dated Gmail invitations → read-only proposal → explicit confirmation → creation/read-back. Existing-event updates, deletion, other-source sync and daily scheduling are not implemented.
 
-**Validation:** 177 Python tests pass. Three real-model synthetic agent runs demonstrated multi-source selection and continuation after a Canvas failure; the closing student live run completed in 14 steps, reading all 7 Canvas courses, 2 Classroom courses, Gmail and Calendar without reported coverage errors. Mail semantics still need further evaluation. The latest model run matched 17/17 authored development cases; this is not independent accuracy. Live mail review, Calendar reads/duplicate detection and one explicitly approved test-event creation/read-back succeeded. The full live Gmail plan/apply path still needs verification with a suitable new event.
+**Validation:** 182 Python tests pass. Three real-model synthetic agent runs demonstrated multi-source selection and continuation after a Canvas failure; the closing student live run completed in 14 steps, reading all 7 Canvas courses, 2 Classroom courses, Gmail and Calendar without reported coverage errors. Mail semantics still need further evaluation. The latest model run matched 17/17 authored development cases; this is not independent accuracy. Live mail review, Calendar reads/duplicate detection and one explicitly approved test-event creation/read-back succeeded. The full live Gmail plan/apply path still needs verification with a suitable new event.
 
 ```bash
 .venv-google/bin/python studyradar.py agent --demo --question "Что требует внимания на ближайшую неделю? Проверь Canvas, Classroom, Gmail и календарь."
@@ -31,6 +31,8 @@ The mail demo uses the configured OpenAI API key and synthetic input. The calend
 - [Week 12 setup](docs/week-12-setup.md) and [progress report](reports/week-12.md)
 - [Week 11 setup](docs/week-11-setup.md)
 - [Proposal](reports/proposal.md), [architecture](docs/architecture.md), [evaluation plan](docs/evaluation.md)
+
+[Final handoff checklist](docs/final-handoff.md) explains upload, testing and defense. Capability questions are supported without external reads; explicit dated deadline queries receive deterministic assignment date filtering.
 
 Instructor materials are preserved below; starter tests are separate from application tests.
 

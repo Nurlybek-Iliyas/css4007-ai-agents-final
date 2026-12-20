@@ -235,11 +235,41 @@ def filter_selection(ids, records, view):
     return selected, excluded
 
 
+def is_help_question(question):
+    """Only standalone capability/help questions may bypass account reads."""
+    return bool(re.fullmatch(r"(?:что ты умеешь|что умеет (?:агент|studyradar)|как пользоваться (?:агентом|studyradar)|what can you do|what can studyradar do|how (?:do i|to) use studyradar)[?!.\s]*", question.strip(), re.I))
+
+
+def filter_deadline_window(ids, records, now, days):
+    kept, excluded = [], []
+    for sid in ids:
+        row = records[sid]
+        if not sid.startswith(('canvas:', 'classroom:')):
+            kept.append(sid)
+            continue
+        try:
+            due = datetime.fromisoformat((row.get('due_at') or '').replace('Z', '+00:00'))
+            if due.tzinfo is None:
+                raise ValueError('timezone missing')
+            within = now <= due <= now + timedelta(days=days)
+        except (ValueError, TypeError):
+            within = False
+        if within:
+            kept.append(sid)
+        else:
+            excluded.append({'id': sid, 'reason': 'outside_window_or_unknown_date'})
+    return kept, excluded
+
+
 def run_agent(question, sources, key, model, transport=request_json, max_steps=MAX_STEPS, all_courses=False, view='auto'):
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
         raise AppError('Вопрос должен содержать 1–4000 символов.')
     if type(max_steps) is not int or not 1 <= max_steps <= MAX_STEPS:
         raise AppError('Недопустимый лимит шагов.')
+    help_only = is_help_question(question)
+    answer = None
+    date_excluded = []
+    deadline_window = requested_days(question) if re.search(r"дедлайн|срок|deadline|due", question, re.I) else None
     started = time.monotonic()
     model_requests = 0
     resolved_view = resolve_view(question, view)
@@ -251,7 +281,7 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
         pending = {s: sorted(ids - {c.get('arguments', {}).get('course_id') for c in coverage
             if c['tool'] == s + '_assignments'}) for s, ids in sources.discovered.items()}
         missing_lists = [s for s in ('canvas', 'classroom') if not any(c['tool'] == s + '_courses' for c in coverage)]
-        allow_finish = not all_courses or (not any(pending.values()) and not missing_lists)
+        allow_finish = help_only or not all_courses or (not any(pending.values()) and not missing_lists)
         if len(json.dumps(history, ensure_ascii=False)) > MAX_CONTEXT:
             stop = 'context_limit'
             break
@@ -260,8 +290,14 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
                    '\nTimezone: Asia/Almaty. Upcoming days: %s. Gmail lookback days: %s. Mail limit: %s.' %
                    (sources.days, sources.mail_days, sources.limit) + '\nCourses not attempted: ' + json.dumps(pending) +
                    ('\nALL-COURSES mode: discover both Canvas and Classroom; attempt every discovered course before finish. Failures count as attempts, not success.' if all_courses else ''),
-                   'input': history, 'tools': available_tools(sources, seen, allow_finish=allow_finish), 'parallel_tool_calls': False,
-                   'tool_choice': 'required', 'include': ['reasoning.encrypted_content']}
+                   'input': history, 'tools': [] if help_only else available_tools(sources, seen, allow_finish=allow_finish), 'parallel_tool_calls': False,
+                   'tool_choice': 'none' if help_only else 'required', 'include': ['reasoning.encrypted_content']}
+        if help_only:
+            payload['instructions'] = ('Explain StudyRadar capabilities in the language of the question. '
+                'No accounts were read. Supported: Canvas/Classroom assignments, Gmail subject/snippet '
+                'priority summaries, primary calendar reads. Separate CLI calendar proposals require '
+                'confirmation. No Telegram, Teams, scheduled monitoring or automatic event updates. '
+                'Give short usage examples. Never claim actual deadlines or account connection status.')
         model_requests += 1
         try:
             response, _ = transport('https://api.openai.com/v1/responses', key, payload)
@@ -274,6 +310,16 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
         output = response.get('output', [])
         if not isinstance(output, list) or not all(isinstance(x, dict) for x in output):
             stop = 'invalid_model_output'
+            break
+        if help_only:
+            parts = [c.get('text', '') for item in output if item.get('type') == 'message'
+                     for c in item.get('content', []) if isinstance(c, dict) and c.get('type') == 'output_text']
+            text = '\n'.join(x for x in parts if isinstance(x, str)).strip()
+            if text and len(text) <= 12000 and not any(x.get('type') == 'function_call' for x in output):
+                answer, finished, stop = text, True, 'answered_without_sources'
+                trace.append({'step': step+1, 'tool': 'direct_answer', 'status': 'ok'})
+            else:
+                stop = 'invalid_model_output'
             break
         calls = [x for x in output if x.get('type') == 'function_call']
         if len(calls) != 1 or not isinstance(calls[0].get('call_id'), str):
@@ -307,6 +353,8 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
                 if any(x not in records for x in args['source_ids']):
                     raise AppError('Ответ ссылается на неполученные записи.')
                 selected, excluded = filter_selection(args['source_ids'], records, resolved_view)
+                if deadline_window:
+                    selected, date_excluded = filter_deadline_window(selected, records, sources.now, deadline_window)
                 finished, stop = True, 'finished'
                 entry['status'] = 'ok'
                 trace.append(entry)
@@ -355,6 +403,7 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
         if c['tool'] == source + '_assignments' and c['status'] == 'ok'})
         for source, ids in sources.discovered.items()}
     return {'mode': 'SYNTHETIC AGENT DEMO' if sources.demo else 'LIVE READ-ONLY AGENT',
+            'answer': answer, 'answer_without_sources': help_only, 'date_excluded': date_excluded,
             'goal': question, 'model': model, 'max_steps': max_steps,
             'model_requests': model_requests, 'recorded_steps': len(trace),
             'elapsed_seconds': round(time.monotonic()-started, 3),
@@ -372,6 +421,8 @@ def run_agent(question, sources, key, model, transport=request_json, max_steps=M
 
 
 def render(result):
+    if result.get('answer'):
+        return result['answer'] + '\n\nИсточники не запрашивались / No sources were queried.'
     lines = [result['mode'], 'Модель завершила выборку; фактическое покрытие указано ниже.' if result['finished'] else 'Проверка не завершена: ' + result['stop_reason'],
              'Шаги: ' + ' → '.join(t['tool'] + (' [ошибка]' if t['status'] != 'ok' else '') for t in result['trace'])]
     rows = result['items'] if result['finished'] else result['observed_records']
@@ -381,6 +432,8 @@ def render(result):
         lines.append('Получено записей: %s. Ниже предварительные кандидаты, максимум 20; все данные доступны с --json.' % len(rows))
         rows = candidates[:20]
     lines.append('Выбрано записей: ' + str(len(rows)) if result['finished'] else 'Полученные записи (не итоговая выборка):')
+    if result.get('date_excluded'):
+        lines.append('Вне периода или без подтверждённой даты: %s; записи сохранены в observed_records.' % len(result['date_excluded']))
     if result.get('excluded_from_attention'):
         lines.append('Исключено из выборки внимания по статусу источника: %s. Полные записи сохранены в JSON; для просмотра используй --view all.' % len(result['excluded_from_attention']))
     past = [r for r in rows if r.get('hours_until_due') is not None and r['hours_until_due'] < 0]

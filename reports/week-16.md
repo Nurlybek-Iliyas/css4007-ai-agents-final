@@ -40,3 +40,7 @@ AI assistance: Codex helped implement the evaluator, diagnostics, tests and docu
 ## Next Week
 
 Before closing Week 16: review the prepared research presentation, rehearse the demonstration, address the no-external-data answer gap, and validate remaining feasible scenarios. Week 17 requires the final report, final published hash and defense. No Telegram/Teams, scheduler, automatic event updates or cross-session resume is claimed.
+
+## Closure update — 20 December 2026
+
+The previously documented no-external-data answer gap is closed for standalone capability/help questions in Russian and English. Explicit numeric deadline windows are checked against assignment timestamps in code. Mixed help/data questions retain tool calling. Five new regression tests bring the current suite to 182 passing tests. Earlier test counts and model runs above are historical. Final publication hash and student defense remain unverified. See docs/final-handoff.md.
